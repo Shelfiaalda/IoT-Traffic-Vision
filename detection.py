@@ -1,31 +1,40 @@
-# detection.py
+# detection.py - OPTIMASI untuk kecepatan
 
 from ultralytics import YOLO
 from config import MODEL_PATH
 import torch
 
-print("📦 Loading YOLO model...")
+print("[INFO] Loading YOLO model...")
 model = YOLO(MODEL_PATH)
 
-# Optimasi untuk performa
 if torch.cuda.is_available():
     model.to('cuda')
-    print("✅ Model loaded on GPU!")
+    print("[INFO] Model loaded on GPU")
+    # OPTIMASI: Gunakan half precision untuk kecepatan lebih
+    if hasattr(model.model, 'half'):
+        try:
+            model.model.half()
+            print("[INFO] Using half precision (FP16) for faster inference")
+        except:
+            pass
 else:
     model.to('cpu')
-    print("✅ Model loaded on CPU")
+    print("[INFO] Model loaded on CPU")
+    # OPTIMASI: Set thread untuk CPU
+    torch.set_num_threads(4)
 
 def detect(frame):
     """
-    Jalankan YOLO + tracking
+    Jalankan YOLO + tracking dengan optimasi kecepatan
     """
-    # Parameter optimasi
+    # OPTIMASI: Gunakan parameter untuk kecepatan
     results = model.track(frame, 
                          persist=True, 
                          verbose=False,
-                         conf=0.3,      # Confidence threshold
-                         iou=0.5,       # IOU threshold
-                         max_det=50)    # Max detections per frame
+                         conf=0.3,
+                         iou=0.5,
+                         max_det=50,
+                         device='cuda' if torch.cuda.is_available() else 'cpu')
 
     detections = []
 
@@ -37,7 +46,6 @@ def detect(frame):
             cls = int(boxes.cls[i])
             conf = float(boxes.conf[i])
 
-            # tracking ID (kalau ada)
             if boxes.id is not None:
                 track_id = int(boxes.id[i])
             else:
